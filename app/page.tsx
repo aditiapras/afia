@@ -3,6 +3,7 @@
 import { useState, type ComponentType, type FormEvent } from "react";
 import {
   Activity,
+  ArrowLeft,
   Bell,
   Briefcase,
   Building,
@@ -65,7 +66,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 
-type Screen = "home" | "history" | "permit" | "profile";
+type Screen = "home" | "history" | "permit" | "profile" | "notifications";
 type UserProfile = { name: string; email: string; phone: string };
 type PermitType = "Izin" | "Cuti" | "Sakit";
 type PermitStatus = "Menunggu" | "Disetujui" | "Ditolak";
@@ -81,6 +82,19 @@ type PermitRequest = {
 type AttendanceState = "not-started" | "checked-in" | "checked-out";
 type HistoryFilter = "Semua" | "Absen" | "Pengajuan";
 type KeylineIcon = ComponentType<IconProps>;
+type NotificationFilter = "Semua" | "Belum dibaca";
+type NotificationTone = "amber" | "mint" | "sky" | "rose";
+type AppNotification = {
+  id: string;
+  group: "Hari ini" | "Kemarin";
+  time: string;
+  title: string;
+  description: string;
+  category: string;
+  icon: KeylineIcon;
+  tone: NotificationTone;
+  unread: boolean;
+};
 
 const historyItems = [
   {
@@ -165,6 +179,63 @@ const initialPermitRequests: PermitRequest[] = [
   },
 ];
 
+const initialNotifications: AppNotification[] = [
+  {
+    id: "notification-1",
+    group: "Hari ini",
+    time: "07.45",
+    title: "Waktunya absen masuk",
+    description:
+      "Shift reguler kamu dimulai pukul 08.00. Jangan lupa catat kehadiran.",
+    category: "Absensi",
+    icon: Clock3,
+    tone: "amber",
+    unread: true,
+  },
+  {
+    id: "notification-2",
+    group: "Hari ini",
+    time: "07.12",
+    title: "Pengajuan cuti disetujui",
+    description:
+      "Cuti tahunan 2-3 Desember telah disetujui oleh Rina Kusuma.",
+    category: "Work permit",
+    icon: CircleCheck,
+    tone: "mint",
+    unread: true,
+  },
+  {
+    id: "notification-3",
+    group: "Kemarin",
+    time: "08.42",
+    title: "Absensi masuk berhasil",
+    description: "Kehadiran tercatat di Kantor Jakarta.",
+    category: "Absensi",
+    icon: MapPin,
+    tone: "sky",
+    unread: false,
+  },
+  {
+    id: "notification-4",
+    group: "Kemarin",
+    time: "17.00",
+    title: "Pengingat absen pulang",
+    description:
+      "Selesaikan hari kerja dengan mencatat waktu absen pulang.",
+    category: "Pengingat",
+    icon: Bell,
+    tone: "rose",
+    unread: false,
+  },
+];
+
+const notificationToneClasses: Record<NotificationTone, string> = {
+  amber: "bg-home-amber text-home-amber-foreground",
+  mint: "bg-home-mint text-home-mint-foreground",
+  sky: "bg-home-sky text-home-sky-foreground",
+  rose: "bg-home-rose text-home-rose-foreground",
+};
+
 function FinderCell({
   row,
   col,
@@ -233,33 +304,36 @@ function MockQrCode() {
 function AppHeader({
   screen,
   profile,
+  onOpenNotifications,
+  hasUnreadNotifications,
 }: {
   screen: Screen;
   profile: UserProfile;
+  onOpenNotifications: () => void;
+  hasUnreadNotifications: boolean;
 }) {
   if (screen === "home") {
     return (
-      <header className="border-b border-border/60 bg-background px-5 pb-5 pt-4">
+      <header className="bg-gradient-to-b from-home-rose/50 via-home-amber/25 to-transparent px-5 pb-8 pt-4">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <span className="grid size-10 place-items-center rounded-xl bg-primary text-primary-foreground shadow-sm shadow-primary/20">
-              <ScanLine className="size-5" />
-            </span>
-            <div>
-              <p className="font-heading text-base font-semibold leading-tight">
-                afia
-              </p>
-              <p className="text-xs text-muted-foreground">Kerja terasa mudah</p>
-            </div>
-          </div>
+          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+            Jumat, 4 Desember 2026
+          </p>
           <div className="flex items-center gap-2">
             <Button
-              aria-label="Notifikasi"
-              className="size-11"
+              aria-label="Buka notifikasi"
+              className="relative size-11"
+              onClick={onOpenNotifications}
               size="icon"
               variant="ghost"
             >
               <Bell />
+              {hasUnreadNotifications && (
+                <span
+                  aria-hidden="true"
+                  className="absolute right-2.5 top-2.5 size-1.5 rounded-full bg-primary"
+                />
+              )}
             </Button>
             <Avatar>
               <AvatarFallback>NA</AvatarFallback>
@@ -269,7 +343,7 @@ function AppHeader({
         <div className="mt-5 flex items-end justify-between gap-3">
           <div>
             <p className="mb-2 text-xs font-medium uppercase tracking-[0.12em] text-muted-foreground">
-              Jumat, 4 Desember 2026
+              Ringkasan hari ini
             </p>
             <h1 className="font-heading text-2xl font-semibold leading-tight tracking-tight">
               Selamat pagi,
@@ -280,7 +354,7 @@ function AppHeader({
               Semoga harimu berjalan lancar.
             </p>
           </div>
-          <span className="mb-1 grid size-14 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary">
+          <span className="mb-1 grid size-14 shrink-0 place-items-center rounded-2xl bg-home-amber text-home-amber-foreground">
             <Clock3 className="size-7" />
           </span>
         </div>
@@ -290,7 +364,7 @@ function AppHeader({
 
   if (screen === "history") {
     return (
-      <header className="border-b bg-muted/40 px-5 pb-5 pt-5">
+      <header className="bg-gradient-to-b from-home-sky/40 via-home-mint/15 to-transparent px-5 pb-8 pt-5">
         <div className="flex items-start justify-between gap-4">
           <div>
             <p className="mb-1 text-xs font-medium uppercase tracking-[0.12em] text-muted-foreground">
@@ -303,7 +377,7 @@ function AppHeader({
               Kehadiran dan pengajuanmu, tersusun rapi.
             </p>
           </div>
-          <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-background text-primary shadow-sm">
+          <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-home-sky text-home-sky-foreground shadow-sm">
             <CalendarDays className="size-5" />
           </span>
         </div>
@@ -345,10 +419,10 @@ function AppHeader({
   }
 
   return (
-    <header className="bg-foreground px-5 pb-5 pt-5 text-background">
+    <header className="bg-gradient-to-b from-home-lilac/45 via-home-sky/20 to-transparent px-5 pb-8 pt-5 text-foreground">
       <div className="flex items-center justify-between">
         <div>
-          <p className="mb-1 text-xs font-medium uppercase tracking-[0.12em] text-background/60">
+          <p className="mb-1 text-xs font-medium uppercase tracking-[0.12em] text-muted-foreground">
             Akun personal
           </p>
           <h1 className="font-heading text-2xl font-semibold tracking-tight">
@@ -359,13 +433,13 @@ function AppHeader({
       </div>
       <div className="mt-5 flex items-center gap-3">
         <Avatar className="size-14">
-          <AvatarFallback className="bg-background text-base text-foreground">
+          <AvatarFallback className="bg-home-lilac text-base text-home-lilac-foreground">
             NA
           </AvatarFallback>
         </Avatar>
         <div>
           <p className="font-heading text-base font-medium">{profile.name}</p>
-          <p className="text-sm text-background/65">People Operations</p>
+          <p className="text-sm text-muted-foreground">People Operations</p>
         </div>
       </div>
     </header>
@@ -389,44 +463,45 @@ function AttendanceHero({
   const clockOut = attendance === "checked-out" ? "17.06" : "--:--";
 
   return (
-    <section className="relative isolate overflow-hidden rounded-3xl bg-gradient-to-br from-foreground via-foreground to-foreground/90 p-5 text-background shadow-xl shadow-primary/10">
+    <section className="relative isolate overflow-hidden rounded-3xl bg-gradient-to-br from-primary via-primary to-destructive p-5 text-primary-foreground shadow-xl shadow-primary/20">
       <span
         aria-hidden="true"
-        className="absolute -right-14 -top-14 size-48 rounded-full border-[24px] border-background/5"
+        className="absolute -right-14 -top-14 size-48 rounded-full border-[24px] border-primary-foreground/10"
       />
       <span
         aria-hidden="true"
-        className="absolute -right-5 top-12 size-20 rounded-full bg-primary/20 blur-2xl"
+        className="absolute -right-5 top-12 size-20 rounded-full bg-home-amber/45 blur-2xl"
       />
       <div className="relative">
         <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-[0.12em] text-background/60">
+          <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-[0.12em] text-primary-foreground/80">
             <Clock3 className="size-4" />
             Presensi hari ini
           </div>
           <Badge variant="secondary">{attendanceStatus}</Badge>
         </div>
-        <p className="mt-2 text-xs text-background/60">
+        <p className="mt-2 text-xs text-primary-foreground/75">
           Shift reguler · 08.00–17.00
         </p>
-        <div className="mt-5 grid grid-cols-2 divide-x divide-background/15 rounded-2xl border border-background/10 bg-background/5 py-3">
+        <div className="mt-5 grid grid-cols-2 divide-x divide-primary-foreground/20 rounded-2xl border border-primary-foreground/15 bg-primary-foreground/10 py-3">
           <div className="px-3">
-            <p className="text-xs text-background/60">Absen masuk</p>
+            <p className="text-xs text-primary-foreground/75">Absen masuk</p>
             <p className="mt-1 font-heading text-2xl font-semibold tabular-nums">
               {clockIn}
             </p>
           </div>
           <div className="px-3">
-            <p className="text-xs text-background/60">Absen pulang</p>
+            <p className="text-xs text-primary-foreground/75">Absen pulang</p>
             <p className="mt-1 font-heading text-2xl font-semibold tabular-nums">
               {clockOut}
             </p>
           </div>
         </div>
         <Button
-          className="mt-4 min-h-11 w-full"
+          className="mt-4 min-h-11 w-full border-0 bg-primary-foreground text-primary shadow-sm hover:bg-primary-foreground/90"
           onClick={onScan}
           size="lg"
+          variant="secondary"
         >
           <ScanLine data-icon="inline-start" />
           {attendance === "not-started"
@@ -451,6 +526,24 @@ function HomeScreen({
   onNavigate: (screen: Screen) => void;
   onPermitType: (type: PermitType) => void;
 }) {
+  const permitCardStyles: Record<
+    PermitType,
+    { card: string; icon: string }
+  > = {
+    Izin: {
+      card: "border-home-rose/70 bg-home-rose/75 text-home-rose-foreground hover:bg-home-rose hover:text-home-rose-foreground",
+      icon: "text-home-rose-foreground",
+    },
+    Cuti: {
+      card: "border-home-sky/70 bg-home-sky/75 text-home-sky-foreground hover:bg-home-sky hover:text-home-sky-foreground",
+      icon: "text-home-sky-foreground",
+    },
+    Sakit: {
+      card: "border-home-mint/70 bg-home-mint/75 text-home-mint-foreground hover:bg-home-mint hover:text-home-mint-foreground",
+      icon: "text-home-mint-foreground",
+    },
+  };
+
   return (
     <div className="space-y-5 pb-5 pt-5">
       <AttendanceHero attendance={attendance} onScan={onScan} />
@@ -458,7 +551,7 @@ function HomeScreen({
       <section className="rounded-2xl border bg-card p-4 shadow-sm">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className="grid size-11 place-items-center rounded-xl bg-primary/10 text-primary">
+            <span className="grid size-11 place-items-center rounded-xl bg-home-sky text-home-sky-foreground">
               <Activity className="size-5" />
             </span>
             <div>
@@ -468,7 +561,9 @@ function HomeScreen({
               </p>
             </div>
           </div>
-          <Badge variant="secondary">80%</Badge>
+          <Badge className="border-home-mint/60 bg-home-mint text-home-mint-foreground" variant="outline">
+            80%
+          </Badge>
         </div>
         <Progress
           aria-label="Progres jam kerja mingguan"
@@ -503,12 +598,12 @@ function HomeScreen({
         <div className="grid grid-cols-3 gap-2">
           {permitTypes.map(({ value, icon: Icon }) => (
             <Button
-              className="h-auto flex-col gap-2 py-3"
+              className={`h-auto flex-col gap-2 border py-3 shadow-sm ${permitCardStyles[value].card}`}
               key={value}
               onClick={() => onPermitType(value)}
               variant="outline"
             >
-              <span className="grid size-9 place-items-center rounded-xl bg-primary/10 text-primary">
+              <span className={`grid size-9 place-items-center rounded-xl bg-background/75 ${permitCardStyles[value].icon}`}>
                 <Icon className="size-4" />
               </span>
               {value}
@@ -517,7 +612,7 @@ function HomeScreen({
         </div>
       </section>
 
-      <Card>
+      <Card className="border-home-lilac/60 bg-gradient-to-r from-home-lilac/45 to-card">
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle>Aktivitas terakhir</CardTitle>
           <Button
@@ -532,7 +627,7 @@ function HomeScreen({
         </CardHeader>
         <CardContent>
           <div className="flex items-center gap-3">
-            <span className="grid size-9 place-items-center rounded-full bg-muted text-muted-foreground">
+            <span className="grid size-9 place-items-center rounded-full bg-home-lilac text-home-lilac-foreground">
               <History className="size-4" />
             </span>
             <div className="min-w-0 flex-1">
@@ -545,6 +640,185 @@ function HomeScreen({
           </div>
         </CardContent>
       </Card>
+    </div>
+  );
+}
+
+function NotificationScreen({
+  notifications,
+  onBack,
+  onMarkAllRead,
+}: {
+  notifications: AppNotification[];
+  onBack: () => void;
+  onMarkAllRead: () => void;
+}) {
+  const [filter, setFilter] = useState<NotificationFilter>("Semua");
+  const unreadCount = notifications.filter(
+    (notification) => notification.unread,
+  ).length;
+  const visibleNotifications =
+    filter === "Belum dibaca"
+      ? notifications.filter((notification) => notification.unread)
+      : notifications;
+
+  return (
+    <div className="min-h-0 flex-1 overflow-y-auto">
+      <header className="flex items-center gap-3 px-5 pb-4 pt-4">
+        <Button
+          aria-label="Kembali ke beranda"
+          className="size-11 shrink-0 hover:bg-transparent hover:text-primary"
+          onClick={onBack}
+          size="icon"
+          variant="ghost"
+        >
+          <ArrowLeft className="size-5" />
+        </Button>
+        <div className="min-w-0 flex-1">
+          <p className="text-[10px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+            Pusat aktivitas
+          </p>
+          <h1 className="font-heading text-xl font-semibold tracking-tight">
+            Notifikasi
+          </h1>
+        </div>
+      </header>
+
+      <div className="px-5 pb-6">
+        <section className="relative isolate overflow-hidden rounded-3xl bg-gradient-to-br from-primary via-primary to-destructive p-5 text-primary-foreground shadow-lg shadow-primary/15">
+          <span
+            aria-hidden="true"
+            className="absolute -right-7 -top-10 size-32 rounded-full border-[18px] border-primary-foreground/10"
+          />
+          <div className="relative flex items-start justify-between gap-4">
+            <div>
+              <p className="text-xs font-medium uppercase tracking-[0.12em] text-primary-foreground/75">
+                Ringkasan inbox
+              </p>
+              <p className="mt-2 font-heading text-3xl font-semibold tabular-nums">
+                {unreadCount} baru
+              </p>
+              <p className="mt-1 max-w-[15rem] text-sm text-primary-foreground/80">
+                Pembaruan kehadiran dan pengajuan kerjamu.
+              </p>
+            </div>
+            <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-primary-foreground/15">
+              <Bell className="size-6" />
+            </span>
+          </div>
+          {unreadCount > 0 && (
+            <Button
+              className="relative mt-4 min-h-10 border-0 bg-primary-foreground text-primary shadow-sm hover:bg-primary-foreground/90"
+              onClick={onMarkAllRead}
+              size="sm"
+              variant="secondary"
+            >
+              <CircleCheck data-icon="inline-start" />
+              Tandai semua dibaca
+            </Button>
+          )}
+        </section>
+
+        <div className="mt-6 flex items-center justify-between gap-3">
+          <div>
+            <h2 className="font-heading text-base font-semibold">Aktivitas</h2>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Semua pembaruan terbaru
+            </p>
+          </div>
+          <Tabs
+            onValueChange={(value) => setFilter(value as NotificationFilter)}
+            value={filter}
+          >
+            <TabsList className="grid w-[170px] grid-cols-2">
+              <TabsTrigger value="Semua">Semua</TabsTrigger>
+              <TabsTrigger value="Belum dibaca">Baru</TabsTrigger>
+            </TabsList>
+          </Tabs>
+        </div>
+
+        {visibleNotifications.length > 0 ? (
+          <div className="mt-4 space-y-6">
+            {(["Hari ini", "Kemarin"] as const).map((group) => {
+              const groupNotifications = visibleNotifications.filter(
+                (notification) => notification.group === group,
+              );
+
+              if (groupNotifications.length === 0) {
+                return null;
+              }
+
+              return (
+                <section className="space-y-3" key={group}>
+                  <div className="flex items-center gap-2">
+                    <span className="size-1.5 rounded-full bg-primary" />
+                    <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                      {group}
+                    </h3>
+                    <span className="ml-auto text-xs tabular-nums text-muted-foreground">
+                      {groupNotifications.length}
+                    </span>
+                  </div>
+                  <div className="space-y-3">
+                    {groupNotifications.map((notification) => {
+                      const NotificationIcon = notification.icon;
+
+                      return (
+                        <Card
+                          className={`gap-0 py-0 shadow-sm transition-shadow hover:shadow-md ${
+                            notification.unread
+                              ? "border-primary/30 bg-primary/5"
+                              : ""
+                          }`}
+                          key={notification.id}
+                        >
+                          <CardContent className="flex items-start gap-3 px-4 py-4">
+                            <span
+                              className={`grid size-11 shrink-0 place-items-center rounded-xl ${notificationToneClasses[notification.tone]}`}
+                            >
+                              <NotificationIcon className="size-5" />
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0">
+                                  <p className="text-sm font-semibold leading-snug">
+                                    {notification.title}
+                                  </p>
+                                  <p className="mt-1 text-[11px] text-muted-foreground">
+                                    {notification.category} · {notification.time}
+                                  </p>
+                                </div>
+                                {notification.unread && (
+                                  <Badge className="shrink-0" variant="secondary">
+                                    Baru
+                                  </Badge>
+                                )}
+                              </div>
+                              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                                {notification.description}
+                              </p>
+                            </div>
+                          </CardContent>
+                        </Card>
+                      );
+                    })}
+                  </div>
+                </section>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="mt-5 rounded-3xl border border-dashed bg-card p-8 text-center shadow-sm">
+            <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-home-mint text-home-mint-foreground">
+              <Bell className="size-5" />
+            </span>
+            <p className="mt-3 text-sm font-medium">Semua sudah terbaca</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Notifikasi baru akan muncul di sini.
+            </p>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -1440,14 +1714,20 @@ function BottomNavigation({
     return (
       <Button
         aria-current={isActive ? "page" : undefined}
-        className={`h-auto min-h-12 flex-col gap-1 py-1.5 ${
-          isActive ? "text-primary" : "text-muted-foreground"
+        className={`group/nav-item h-auto min-h-12 flex-col gap-1 py-1.5 hover:bg-transparent ${
+          isActive
+            ? "text-primary hover:text-primary"
+            : "text-muted-foreground hover:text-muted-foreground"
         }`}
         key={screen}
         onClick={() => onNavigate(screen)}
         variant="ghost"
       >
-        <Icon className="size-5" />
+        <Icon
+          className={`size-6 transition-colors ${
+            isActive ? "" : "group-hover/nav-item:text-primary"
+          }`}
+        />
         <span className="text-[11px]">{label}</span>
       </Button>
     );
@@ -1456,21 +1736,20 @@ function BottomNavigation({
   return (
     <nav
       aria-label="Navigasi utama"
-      className="relative grid min-h-[76px] shrink-0 grid-cols-5 border-t bg-background px-1 pb-[max(env(safe-area-inset-bottom),8px)] pt-2"
+      className="relative grid min-h-[76px] shrink-0 grid-cols-5 rounded-t-3xl bg-background px-1 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 shadow-[0_-8px_24px_-14px_rgba(0,0,0,0.2)]"
     >
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-0 z-0 size-[68px] -translate-x-1/2 -translate-y-px rounded-full border border-border bg-background"
-      />
       {items.slice(0, 2).map(renderItem)}
       <div className="relative z-10 flex justify-center">
         <Button
           aria-label="Buka pemindai QR untuk absensi"
-          className="-mt-7 size-14 rounded-full border-[5px] border-background shadow-lg shadow-primary/20"
+          className="group/scan h-auto min-h-12 flex-col gap-1 py-0 text-primary hover:bg-transparent hover:text-primary"
           onClick={onScan}
-          size="icon"
+          variant="ghost"
         >
-          <QrCode className="size-5" />
+          <span className="grid size-9 place-items-center rounded-full bg-primary text-primary-foreground shadow-sm shadow-primary/20">
+            <QrCode className="size-5 transition-colors group-hover/scan:text-foreground" />
+          </span>
+          <span className="text-[10px]">Scan</span>
         </Button>
       </div>
       {items.slice(2).map(renderItem)}
@@ -1489,6 +1768,10 @@ export default function Home() {
   const [attendance, setAttendance] =
     useState<AttendanceState>("not-started");
   const [scanOpen, setScanOpen] = useState(false);
+  const [notifications, setNotifications] = useState(initialNotifications);
+  const hasUnreadNotifications = notifications.some(
+    (notification) => notification.unread,
+  );
 
   function handleScan() {
     if (attendance === "checked-out") {
@@ -1510,42 +1793,63 @@ export default function Home() {
     setActiveScreen("permit");
   }
 
+  function markAllNotificationsRead() {
+    setNotifications((current) =>
+      current.map((notification) => ({ ...notification, unread: false })),
+    );
+  }
+
   return (
     <div className="min-h-dvh bg-muted/60 md:grid md:place-items-center md:p-6">
       <main className="mx-auto flex h-dvh w-full max-w-[430px] min-h-0 flex-col overflow-hidden bg-background shadow-xl md:h-[min(860px,calc(100dvh-48px))] md:min-h-[min(860px,calc(100dvh-48px))] md:max-h-[860px] md:rounded-[28px] md:border md:border-border">
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          <AppHeader profile={profile} screen={activeScreen} />
-          <div className="px-5">
-            {activeScreen === "home" && (
-              <HomeScreen
-                attendance={attendance}
-                onNavigate={setActiveScreen}
-                onPermitType={goToPermit}
-                onScan={handleScan}
-              />
-            )}
-            {activeScreen === "history" && <HistoryScreen />}
-            {activeScreen === "permit" && (
-              <PermitScreen
-                onPermitType={setPermitType}
-                permitType={permitType}
-              />
-            )}
-            {activeScreen === "profile" && (
-              <ProfileScreen
-                onNavigate={setActiveScreen}
-                onSaveProfile={setProfile}
+        {activeScreen === "notifications" ? (
+          <NotificationScreen
+            notifications={notifications}
+            onBack={() => setActiveScreen("home")}
+            onMarkAllRead={markAllNotificationsRead}
+          />
+        ) : (
+          <>
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              <AppHeader
+                hasUnreadNotifications={hasUnreadNotifications}
+                onOpenNotifications={() => setActiveScreen("notifications")}
                 profile={profile}
+                screen={activeScreen}
               />
-            )}
-          </div>
-        </div>
+              <div className="px-5">
+                {activeScreen === "home" && (
+                  <HomeScreen
+                    attendance={attendance}
+                    onNavigate={setActiveScreen}
+                    onPermitType={goToPermit}
+                    onScan={handleScan}
+                  />
+                )}
+                {activeScreen === "history" && <HistoryScreen />}
+                {activeScreen === "permit" && (
+                  <PermitScreen
+                    onPermitType={setPermitType}
+                    permitType={permitType}
+                  />
+                )}
+                {activeScreen === "profile" && (
+                  <ProfileScreen
+                    onNavigate={setActiveScreen}
+                    onSaveProfile={setProfile}
+                    profile={profile}
+                  />
+                )}
+              </div>
+            </div>
 
-        <BottomNavigation
-          activeScreen={activeScreen}
-          onNavigate={setActiveScreen}
-          onScan={handleScan}
-        />
+            <BottomNavigation
+              activeScreen={activeScreen}
+              onNavigate={setActiveScreen}
+              onScan={handleScan}
+            />
+          </>
+        )}
 
         <Drawer
           onOpenChange={setScanOpen}
