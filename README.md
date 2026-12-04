@@ -1,36 +1,75 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Afia - Absensi & Work Permit
 
-## Getting Started
+Afia adalah mockup aplikasi mobile-first untuk absensi karyawan dan pengajuan work permit. Antarmuka menggunakan bahasa Indonesia, komponen shadcn/ui, dan ikon Keyline gaya fill.
 
-First, run the development server:
+## Fitur
+
+- **Beranda:** status absensi harian, jam kerja mingguan, aktivitas terakhir, dan akses cepat ke pengajuan.
+- **Absensi QR:** tombol scan QR di tengah navbar bawah membuka drawer absensi.
+- **Work permit:** pengajuan Izin, Cuti, dan Sakit melalui drawer, termasuk lampiran opsional untuk pengajuan sakit.
+- **Riwayat work permit:** filter status, ringkasan sisa cuti, dan kartu collapsible untuk melihat detail pengajuan.
+- **Riwayat absensi:** filter aktivitas serta kartu collapsible untuk melihat detail waktu dan lokasi.
+- **Profil:** informasi karyawan dan kontak, ringkasan kehadiran, preferensi notifikasi, keamanan, dan bantuan.
+- **Navbar bawah:** navigasi Beranda, Riwayat, scan QR, Izin, dan Profil.
+
+## Status Proyek
+
+Proyek ini adalah prototipe UI. Data dan interaksi berjalan di state lokal React.
+
+- Scan QR hanya simulasi; belum memakai kamera atau memvalidasi QR sungguhan.
+- Pengajuan work permit belum dikirim ke API atau database.
+- Belum tersedia autentikasi, penyimpanan permanen, atau integrasi HR.
+
+## Teknologi
+
+- Next.js App Router dengan vinext dan Vite
+- React dan TypeScript
+- Tailwind CSS 4
+- shadcn/ui dengan style `base-nova` dan komponen Base UI
+- Keyline Icons React, style `fill`
+- Cloudflare Vite plugin untuk workflow Cloudflare Workers
+
+Source komponen shadcn/ui tetap menggunakan implementasi default. Tampilan khusus dibuat lewat komposisi halaman dan komponen pendukung aplikasi.
+
+## Persiapan
+
+Gunakan Bun sesuai versi yang tercantum di `package.json` (`bun@1.4.5`). Node.js 24 direkomendasikan untuk workflow Cloudflare/vinext.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+bun install
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Menjalankan Lokal
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Jalankan aplikasi dengan workflow vinext:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+bun run dev:vinext
+```
 
-## Learn More
+Buka [http://localhost:3001](http://localhost:3001).
 
-To learn more about Next.js, take a look at the following resources:
+## Pemeriksaan dan Build
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+# Jalankan ESLint
+bun run lint
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+# Buat production build vinext
+bun run build:vinext
 
-## Deploy on Vercel
+# Sajikan hasil build secara lokal
+bun run start:vinext
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Script `dev`, `build`, dan `start` untuk Next.js juga masih tersedia di `package.json`. Untuk workflow aplikasi Cloudflare saat ini, gunakan script `:vinext`.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Deploy ke Cloudflare Workers
+
+Pastikan akun Cloudflare dan konfigurasi Worker sudah siap, lalu jalankan:
+
+```bash
+bun run deploy:vinext
+```
+
+Konfigurasi Worker berada di `cloudflare.config.ts`; integrasi Vite berada di `vite.config.ts`.
